@@ -222,6 +222,7 @@ export function Workbench({
     if (isDev && snapshot().status === "saving") update({});
     const code = isDev ? p.source : source;
     void execute(async () => {
+      if (isDev) setResults([]);
       const cases = await operate(
         (_, signal) =>
           suite(

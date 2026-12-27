@@ -160,6 +160,46 @@ test("keyboard focus stays on Run during and after failed checks", async ({
   );
 });
 
+test("a failed developer rerun hides prior passes and allows retry", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(cart + "developer");
+  await button(page, "Plain text").click();
+  await page.getByLabel("JavaScript draft").fill(reference);
+  const run = button(page, "Run checks");
+  const results = page
+    .locator("details summary")
+    .filter({ hasText: /^(Pass|Fail) ·/ });
+  const passed = page.getByText("Every check passed.");
+  const credit = page.getByText(/1 of 4 roles/);
+  await run.press("Enter");
+  await expect(passed).toBeVisible();
+  await expect(credit).toBeVisible();
+  const firstRun = await results.allTextContents();
+  expect(firstRun.length).toBeGreaterThan(0);
+  expect(firstRun.every((result) => result.startsWith("Pass ·"))).toBe(true);
+
+  // Fail only the second attempt's workers, including other cases in the suite.
+  const worker = "**/assets/worker-*.js";
+  await page.route(worker, (route) => route.abort());
+  await run.press("Enter");
+  const error = page.getByText(/The JavaScript interpreter could not start/);
+  await expect(error).toBeVisible();
+  const retry = button(page, "Retry");
+  await expect(retry).toBeVisible();
+  await expect(credit).toBeVisible();
+  await expect(results).toHaveCount(0);
+
+  await page.unroute(worker);
+  await retry.press("Enter");
+  await expect(passed).toBeVisible();
+  await expect(error).toHaveCount(0);
+  await expect(retry).toHaveCount(0);
+  await expect(results).toHaveText(firstRun);
+  await expect(credit).toBeVisible();
+});
+
 test("reviewer shows the first differing field on failed evidence", async ({
   page,
 }) => {
